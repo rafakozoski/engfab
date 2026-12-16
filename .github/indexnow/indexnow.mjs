@@ -9,8 +9,28 @@ const [SITE, CHAVE, ESTADO = "indexnow-estado.json"] = process.argv.slice(2);
 if (!SITE || !CHAVE) throw new Error("Uso: node indexnow.mjs <site> <chave> [estado]");
 const host = new URL(SITE).host;
 
+// Falha momentânea (rede, 429 ou 5xx) tenta de novo em 15 s, 45 s e 90 s antes de desistir. Em 15/12/2026 três sites
+// falharam no mesmo dia com uma tentativa só. Se desistir, a leitura não é gravada e o dia seguinte reenvia tudo.
+const ESPERAS = (process.env.ESPERAS ?? "15,45,90").split(",").map(Number);
+async function buscar(url, opcoes = {}) {
+  for (let i = 0; ; i++) {
+    let motivo;
+    try {
+      const r = await fetch(url, { ...opcoes, signal: AbortSignal.timeout(30000) });
+      if (r.status !== 429 && r.status < 500) return r;
+      if (i >= ESPERAS.length) return r;
+      motivo = `respondeu ${r.status}`;
+    } catch (e) {
+      motivo = e.cause?.code ?? e.message;
+      if (i >= ESPERAS.length) throw new Error(`${url}: ${motivo}`);
+    }
+    console.log(`${url}: ${motivo}. Nova tentativa em ${ESPERAS[i]} s.`);
+    await new Promise((ok) => setTimeout(ok, ESPERAS[i] * 1000));
+  }
+}
+
 async function texto(url) {
-  const r = await fetch(url, { headers: { "User-Agent": "IndexNow-Atrivo/1.0" } });
+  const r = await buscar(url, { headers: { "User-Agent": "IndexNow-Atrivo/1.0" } });
   if (!r.ok) throw new Error(`${url} respondeu ${r.status}`);
   return r.text();
 }
@@ -52,13 +72,13 @@ if (enviar.length) {
   if (chave !== CHAVE) throw new Error(`A chave não está no ar em ${SITE}/${CHAVE}.txt`);
   for (let i = 0; i < enviar.length; i += 10000) {
     const lote = enviar.slice(i, i + 10000);
-    const r = await fetch("https://api.indexnow.org/indexnow", {
+    const r = await buscar("https://api.indexnow.org/indexnow", {
       method: "POST",
       headers: { "Content-Type": "application/json; charset=utf-8" },
       body: JSON.stringify({ host, key: CHAVE, keyLocation: `${SITE}/${CHAVE}.txt`, urlList: lote }),
     });
     console.log(`IndexNow respondeu ${r.status} para ${lote.length} URL(s).`);
-    if (r.status >= 400) throw new Error(await r.text());
+    if (r.status >= 400) throw new Error(`IndexNow respondeu ${r.status}: ${(await r.text()).slice(0, 300)}`);
   }
   enviar.slice(0, 50).forEach((u) => console.log("  " + u));
   if (enviar.length > 50) console.log(`  ... e mais ${enviar.length - 50}`);
