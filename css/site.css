@@ -454,3 +454,15 @@ footer img{height:48px}
 }
 .hero-int.hero-capa{padding-block:88px 110px}
 @media (max-width:900px){.hero-int.hero-capa{padding-block:48px 72px}}
+
+/* posts: subtítulos h3, tabelas e perguntas frequentes */
+.artigo h3{font-size:1.1rem;margin:28px 0 8px}
+.artigo ol{margin:16px 0;padding-left:22px}
+.artigo ol li+li{margin-top:8px}
+.artigo table{width:100%;border-collapse:collapse;margin:20px 0;font-size:.95rem;display:block;overflow-x:auto}
+.artigo th,.artigo td{border:1px solid var(--linha);padding:10px 12px;text-align:left;vertical-align:top;color:var(--texto-2)}
+.artigo th{background:var(--tinta);color:var(--texto);font-weight:600}
+.artigo .faq-post{border-top:1px solid var(--linha);margin-top:8px}
+.artigo .faq-post h3{margin:22px 0 6px}
+.artigo .faq-post p{margin-top:0}
+.artigo .faq-post+p{margin-top:28px}
